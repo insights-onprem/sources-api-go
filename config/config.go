@@ -48,9 +48,6 @@ type SourcesApiConfig struct {
 	FeatureFlagsUrl         string
 	FeatureFlagsAPIToken    string
 	FeatureFlagsService     string
-	CacheHost               string
-	CachePort               int
-	CachePassword           string
 	SlowSQLThreshold        int
 	AuthorizedPsks          []string
 	BypassRbac              bool
@@ -90,8 +87,6 @@ func (s SourcesApiConfig) String() string {
 	fmt.Fprintf(&b, "%s=%v ", "FeatureFlagsEnvironment", s.FeatureFlagsEnvironment)
 	fmt.Fprintf(&b, "%s=%v ", "FeatureFlagsUrl", s.FeatureFlagsUrl)
 	fmt.Fprintf(&b, "%s=%v ", "FeatureFlagsService", s.FeatureFlagsService)
-	fmt.Fprintf(&b, "%s=%v ", "CacheHost", s.CacheHost)
-	fmt.Fprintf(&b, "%s=%v ", "CachePort", s.CachePort)
 	fmt.Fprintf(&b, "%s=%v ", "SlowSQLThreshold", s.SlowSQLThreshold)
 	fmt.Fprintf(&b, "%s=%v ", "BypassRbac", s.BypassRbac)
 	fmt.Fprintf(&b, "%s=%v ", "SecretStore", s.SecretStore)
@@ -154,9 +149,6 @@ func Get() *SourcesApiConfig {
 			options.SetDefault("DatabaseCert", RdsCaLocation)
 		}
 
-		options.SetDefault("CacheHost", cfg.InMemoryDb.Hostname)
-		options.SetDefault("CachePort", cfg.InMemoryDb.Port)
-		options.SetDefault("CachePassword", cfg.InMemoryDb.Password)
 
 		if cfg.FeatureFlags != nil {
 			unleashUrl := ""
@@ -224,9 +216,6 @@ func Get() *SourcesApiConfig {
 
 		options.SetDefault("DatabaseSSLMode", "disable")
 
-		options.SetDefault("CacheHost", os.Getenv("REDIS_CACHE_HOST"))
-		options.SetDefault("CachePort", os.Getenv("REDIS_CACHE_PORT"))
-		options.SetDefault("CachePassword", os.Getenv("REDIS_CACHE_PASSWORD"))
 
 		options.SetDefault("FeatureFlagsUrl", os.Getenv("UNLEASH_URL"))
 		options.SetDefault("FeatureFlagsAPIToken", os.Getenv("UNLEASH_TOKEN"))
@@ -343,9 +332,6 @@ func Get() *SourcesApiConfig {
 		FeatureFlagsUrl:         options.GetString("FeatureFlagsUrl"),
 		FeatureFlagsAPIToken:    options.GetString("FeatureFlagsAPIToken"),
 		FeatureFlagsService:     options.GetString("FeatureFlagsService"),
-		CacheHost:               options.GetString("CacheHost"),
-		CachePort:               options.GetInt("CachePort"),
-		CachePassword:           options.GetString("CachePassword"),
 		AuthorizedPsks:          options.GetStringSlice("AuthorizedPsks"),
 		BypassRbac:              options.GetBool("BypassRbac"),
 		StatusListener:          options.GetBool("StatusListener"),

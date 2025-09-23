@@ -1,12 +1,10 @@
 package jobs
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 
 	l "github.com/RedHatInsights/sources-api-go/logger"
-	"github.com/RedHatInsights/sources-api-go/redis"
 )
 
 type JobRequest struct {
@@ -15,7 +13,7 @@ type JobRequest struct {
 	Job     Job
 }
 
-// implementing binary mashaler/unmarshaler interfaces for redis encoding/decoding.
+// implementing binary mashaler/unmarshaler interfaces for legacy job encoding/decoding.
 func (jr JobRequest) MarshalBinary() (data []byte, err error) {
 	return json.Marshal(&jr)
 }
@@ -53,17 +51,8 @@ func (jr *JobRequest) Parse() error {
 	return nil
 }
 
-// Throws a `job` on the redis list to be picked up by the worker
+// Job queuing disabled
 func Enqueue(j Job) {
-	l.Log.Infof("Submitting job %v to redis with %v", j.Name(), j.Arguments())
-
-	req := JobRequest{
-		JobName: j.Name(),
-		JobRaw:  j.ToJSON(),
-	}
-
-	err := redis.Client.RPush(context.Background(), workQueue, req).Err()
-	if err != nil {
-		l.Log.Warnf("Failed to submit job: %v", err)
-	}
+	l.Log.Warnf("Job queuing disabled - job %v with args %v will not be queued", j.Name(), j.Arguments())
+	l.Log.Info("Consider running jobs synchronously or implementing alternative queueing mechanism for production")
 }

@@ -1,70 +1,31 @@
 package jobs
 
 import (
-	"context"
-	"errors"
 	"net/http"
 	"time"
 
 	l "github.com/RedHatInsights/sources-api-go/logger"
-	"github.com/RedHatInsights/sources-api-go/redis"
 	"github.com/labstack/echo/v4"
 )
 
-// the queue on redis we'll be sending the jobs to
+// legacy job queue name
 const workQueue = "sources_api_jobs"
 
-// Runs the worker just consuming off of a redis list
+// Runs the background worker with scheduled jobs only
 func Run(shutdown chan struct{}) {
-	l.Log.Infof("Starting up Background worker listening to redis queue [%v]", workQueue)
+	l.Log.Info("Starting background worker")
+	l.Log.Info("Only scheduled jobs will run - job queue functionality disabled")
 
 	go func() {
+		// Continue running scheduled jobs
 		runScheduledJobs()
-
-		for {
-			// This is a BLocking Pop that will effectively wait forever until
-			// something gets queued.
-			//
-			// Once it does succeed - we check to see if the error is just
-			// `redis.Nil`, in which case things are fine and we continue.
-			val, err := redis.Client.BLPop(context.Background(), 0, workQueue).Result()
-			if err != nil {
-				if !errors.Is(err, redis.Nil) {
-					l.Log.Warnf("Failed to pop job from queue: %v", err)
-				}
-
-				continue
-			}
-
-			jr := JobRequest{}
-			// the val that is returned is a slice in the form [listname, value]
-			// where val[0] is the name of the list (e.g. workQueue above) and
-			// val[1] is the string value, e.g. the output from
-			// jobRequest.MarshalBinary. So we need to unmarshal it.
-			err = jr.UnmarshalBinary([]byte(val[1]))
-			if err != nil {
-				l.Log.Warnf("Failed to unmarshal job from redis: %v", err)
-				continue
-			}
-
-			// Parse is the _very_ important method that looks at the job name and
-			// figures out what kind of job to unmarshal
-			err = jr.Parse()
-			if err != nil {
-				l.Log.Warnf("Failed to unmarshal job from redis: %v", err)
-				continue
-			}
-
-			RunJobAsync(jr.Job)
-		}
 	}()
 
-	//create struct for healthcheck struct and run the healthcheck thread
+	// Health checker
 	healthCheck := BackgroundWorkerHealthChecker{timeStamp: time.Now(), timeChannel: make(chan time.Time, 10)}
 	go healthCheck.healthChecker()
 
 	<-shutdown
-
 	shutdown <- struct{}{}
 }
 
@@ -119,7 +80,7 @@ func (hc *BackgroundWorkerHealthChecker) healthChecker() {
 	e.GET("/health", func(c echo.Context) error {
 		//health should return a 500 if there hasn't been a response from ping request within 30 seconds
 		if hc.timeStamp.Before(time.Now().Add(-30 * time.Second)) {
-			return c.String(http.StatusInternalServerError, "Failed to hit redis for more than 30 seconds.")
+			return c.String(http.StatusInternalServerError, "Background worker health check failed for more than 30 seconds.")
 		}
 
 		return c.String(http.StatusOK, "OK")
@@ -136,13 +97,10 @@ func (hc *BackgroundWorkerHealthChecker) healthCheckConsumer() {
 }
 
 func (hc *BackgroundWorkerHealthChecker) healthcheckLoop() {
-	//every 30 seconds, send a ping request to redis server. If ping request returns a <nil> error, then update the time
+	// Background worker health check
 	for range time.NewTicker(30 * time.Second).C {
-		err := redis.Client.Ping(context.Background()).Err()
-		if err == nil {
-			hc.timeChannel <- time.Now()
-		} else {
-			l.Log.Warnf("Failed to hit redis: %v", err)
-		}
+		// Update timestamp to indicate worker is running
+		hc.timeChannel <- time.Now()
+		l.Log.Debug("Background worker health check - running normally")
 	}
 }
