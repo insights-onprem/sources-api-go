@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/RedHatInsights/sources-api-go/cache"
 	l "github.com/RedHatInsights/sources-api-go/logger"
-	"github.com/RedHatInsights/sources-api-go/redis"
 )
 
 type JobRequest struct {
@@ -62,7 +62,7 @@ func Enqueue(j Job) {
 		JobRaw:  j.ToJSON(),
 	}
 
-	err := redis.Client.RPush(context.Background(), workQueue, req).Err()
+	err := cache.GetClient().RPush(context.Background(), workQueue, req).Err()
 	if err != nil {
 		l.Log.Warnf("Failed to submit job: %v", err)
 	}
