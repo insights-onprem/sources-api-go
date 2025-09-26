@@ -224,9 +224,18 @@ func Get() *SourcesApiConfig {
 
 		options.SetDefault("DatabaseSSLMode", "disable")
 
-		options.SetDefault("CacheHost", os.Getenv("REDIS_CACHE_HOST"))
-		options.SetDefault("CachePort", os.Getenv("REDIS_CACHE_PORT"))
-		options.SetDefault("CachePassword", os.Getenv("REDIS_CACHE_PASSWORD"))
+		// Use environment-specific cache configuration
+		// Check for Valkey (production) environment variables first
+		if valkeyHost := os.Getenv("VALKEY_CACHE_HOST"); valkeyHost != "" {
+			options.SetDefault("CacheHost", valkeyHost)
+			options.SetDefault("CachePort", os.Getenv("VALKEY_CACHE_PORT"))
+			options.SetDefault("CachePassword", os.Getenv("VALKEY_CACHE_PASSWORD"))
+		} else {
+			// Fall back to Redis (development) environment variables
+			options.SetDefault("CacheHost", os.Getenv("REDIS_CACHE_HOST"))
+			options.SetDefault("CachePort", os.Getenv("REDIS_CACHE_PORT"))
+			options.SetDefault("CachePassword", os.Getenv("REDIS_CACHE_PASSWORD"))
+		}
 
 		options.SetDefault("FeatureFlagsUrl", os.Getenv("UNLEASH_URL"))
 		options.SetDefault("FeatureFlagsAPIToken", os.Getenv("UNLEASH_TOKEN"))
