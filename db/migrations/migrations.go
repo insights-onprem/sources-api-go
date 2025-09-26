@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/RedHatInsights/sources-api-go/cache"
 	logging "github.com/RedHatInsights/sources-api-go/logger"
-	"github.com/RedHatInsights/sources-api-go/redis"
 	"github.com/go-gormigrate/gormigrate/v2"
 	uuidpkg "github.com/google/uuid"
 	"gorm.io/gorm"
@@ -52,7 +52,7 @@ func Migrate(db *gorm.DB) {
 	}
 
 	// Before doing anything, check for the existence of the lock.
-	exists, err := redis.Client.Exists(ctx, redisLockKey).Result()
+	exists, err := cache.GetClient().Exists(ctx, redisLockKey).Result()
 	if err != nil {
 		logging.Log.Fatalf(`error when fetching the Redis lock: %s`, err)
 	}
@@ -62,7 +62,7 @@ func Migrate(db *gorm.DB) {
 	for lockExists {
 		time.Sleep(redisSleepTime)
 
-		exists, err = redis.Client.Exists(ctx, redisLockKey).Result()
+		exists, err = cache.GetClient().Exists(ctx, redisLockKey).Result()
 		if err != nil {
 			logging.Log.Fatalf(`error when checking if the Redis lock exists: %s`, err)
 		}
@@ -71,7 +71,7 @@ func Migrate(db *gorm.DB) {
 	}
 
 	// Set the migrations lock.
-	err = redis.Client.Set(ctx, redisLockKey, uuid.String(), redisLockExpirationTime).Err()
+	err = cache.GetClient().Set(ctx, redisLockKey, uuid.String(), redisLockExpirationTime).Err()
 	if err != nil {
 		logging.Log.Fatalf(`error when setting the Redis lock: %s`, err)
 	}
@@ -85,14 +85,14 @@ func Migrate(db *gorm.DB) {
 	}
 
 	// Once the migrations have finished, get the lock's value to attempt to release it.
-	value, err := redis.Client.Get(ctx, redisLockKey).Result()
+	value, err := cache.GetClient().Get(ctx, redisLockKey).Result()
 	if err != nil {
 		logging.Log.Fatalf(`error when getting the Redis lock after the migrations have run: %s`, err)
 	}
 
 	// The lock's value should coincide with the one we set above. If it doesn't something very wrong happened.
 	if value == uuid.String() {
-		err = redis.Client.Del(ctx, redisLockKey).Err()
+		err = cache.GetClient().Del(ctx, redisLockKey).Err()
 		if err != nil {
 			logging.Log.Fatalf(`error when deleting the Redis lock after the migrations have run: %s`, err)
 		}
