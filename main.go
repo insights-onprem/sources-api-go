@@ -8,12 +8,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/RedHatInsights/sources-api-go/cache"
 	"github.com/RedHatInsights/sources-api-go/config"
 	"github.com/RedHatInsights/sources-api-go/dao"
 	"github.com/RedHatInsights/sources-api-go/jobs"
 	l "github.com/RedHatInsights/sources-api-go/logger"
 	"github.com/RedHatInsights/sources-api-go/metrics"
-	"github.com/RedHatInsights/sources-api-go/redis"
 	"github.com/RedHatInsights/sources-api-go/statuslistener"
 	"github.com/RedHatInsights/sources-api-go/util"
 	echoUtils "github.com/RedHatInsights/sources-api-go/util/echo"
@@ -38,9 +38,10 @@ func main() {
 
 	l.InitLogger(conf)
 
-	// Redis needs to be initialized first since the database uses a Redis lock to ensure that only one application at
+	// Cache needs to be initialized first since the database uses a cache lock to ensure that only one application at
 	// a time can run the migrations.
-	redis.Init()
+	cfg := config.Get()
+	cache.Init(cfg.CacheHost, cfg.CachePort, cfg.CachePassword)
 	dao.Init()
 
 	// Initialize our custom metrics.
